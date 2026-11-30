@@ -1,0 +1,56 @@
+# migrations.order - the ordered list deploy/migrate.ps1 applies, on every server.
+#
+# Two-factor sign-in + credit settlement, both on the `deployment` branch.
+# Adding a migration: put the .sql file in this folder and append its name below.
+#
+# Rules:
+#   - one filename per line, in the order they must run
+#   - blank lines and lines starting with # are ignored
+#   - a leading ! means "a person must run this one" - migrate.ps1 stops there
+#   - never reorder or edit a line once it has been applied somewhere
+#
+# Anything the database already has (e.g. from an earlier run) is recorded and
+# skipped by -Up, or recorded up front with -Adopt after 1-CHECK.bat.
+
+
+# ---- 1. credit settlement (in the order they were written) --------------------
+# All additive: new tables, columns, an index, a sequence, a report procedure.
+# The running build ignores them, so they are safe while staff are selling.
+credit_allocation_schema.sql
+# widens APPROVAL_ACCESS_PIN for BCrypt - credit settlement verifies the PIN
+alter_encrypt_approval_pin.sql
+credit_allocation_reversal.sql
+credit_allocation_cheque_fields.sql
+credit_allocation_p1_fixes.sql
+credit_allocation_payment_mix.sql
+credit_allocation_batch_ref_sequence.sql
+credit_allocation_credit_limit.sql
+credit_allocation_receipt_number.sql
+credit_allocation_receipt_owing_column.sql
+# recreates the CUSTOMER_CREDIT_STATEMENT procedure
+credit_statement_report.sql
+
+
+# ---- 2. widen the password columns --------------------------------------------
+# NOT optional. The new build re-hashes legacy passwords to BCrypt (60 chars) on
+# login; a varchar(50) column truncates the hash and locks that account out.
+alter_encrypt_passwords.sql
+
+
+# ---- 3. one row per username (BY HAND) ----------------------------------------
+# Run STEP 1, put the ids IT reports into STEP 2 (the ones in the file are from a
+# July test database), then STEP 2, 3, 4. If distinct_employees or
+# distinct_passwords is above 1 for any row, stop: that is two real accounts.
+!employee_credentials_unique_username.sql
+
+
+# ---- 4. the two-factor schema --------------------------------------------------
+# 3 columns + 3 tables, all defaulting to two-factor OFF.
+two_factor_schema.sql
+
+
+# ---- deliberately NOT here -----------------------------------------------------
+#   schema.sql, stored_procedures.sql, triggers.sql, events.sql
+#       - build a database from nothing; destructive against a live one
+#   scripts/dev-create-test-employee.sql
+#       - creates a login with a published password, development only

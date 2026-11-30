@@ -1,0 +1,3 @@
+# Windows tools read these; keep Windows line endings in every checkout.
+deploy/*.ps1 text eol=crlf
+deploy/*.bat text eol=crlf
