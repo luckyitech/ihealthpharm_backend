@@ -31,3 +31,6 @@ build/
 .vscode/
 /bin/
 /.metadata/
+
+### Local developer secrets - never commit (repo is public) ###
+src/main/resources/application-local.properties
