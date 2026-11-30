@@ -51,10 +51,10 @@
 param(
     # Defaults to config.pc.ps1 beside this script, so on the PC you can just
     # run .\migrate.ps1 with no arguments at all.
-    [string] $Config = (Join-Path $PSScriptRoot 'config.pc.ps1'),
+    [string] $Config,
 
     # Defaults to the repo's backend\database folder (this script lives in <repo>\deploy).
-    [string] $SqlDir = (Join-Path $PSScriptRoot '..\backend\database'),
+    [string] $SqlDir,
 
     [Parameter(ParameterSetName = 'Status')]      [switch]   $Status,
     [Parameter(ParameterSetName = 'Up')]          [switch]   $Up,
@@ -71,7 +71,13 @@ param(
     [switch] $IgnoreChecksums
 )
 
-. (Join-Path $PSScriptRoot 'lib.ps1')
+# Resolved here, not in param(): Windows PowerShell 5.1 leaves $PSScriptRoot empty in
+# parameter defaults when started with -File.
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+if (-not $Config) { $Config = Join-Path $here 'config.pc.ps1' }
+if (-not $SqlDir) { $SqlDir = Join-Path $here '..\backend\database' }
+
+. (Join-Path $here 'lib.ps1')
 
 $ErrorActionPreference = 'Stop'
 
