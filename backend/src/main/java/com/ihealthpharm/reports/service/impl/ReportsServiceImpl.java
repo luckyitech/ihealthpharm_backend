@@ -1,6 +1,9 @@
 package com.ihealthpharm.reports.service.impl;
 
 import java.io.File;
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.LinkedHashMap;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.Collection;
@@ -21,6 +24,7 @@ import com.ihealthpharm.commons.JsonUtility;
 import com.ihealthpharm.commons.TimeDurationUtility;
 import com.ihealthpharm.config.SpringContextUtility;
 import com.ihealthpharm.reports.dao.ReportsMappingRepository;
+import com.ihealthpharm.reports.dto.HeaderDto;
 import com.ihealthpharm.reports.helper.ReportsCommonUtility;
 import com.ihealthpharm.reports.helper.ReportsExcelUtility;
 import com.ihealthpharm.reports.helper.ReportsPDFUtility;
@@ -89,6 +93,8 @@ public class ReportsServiceImpl implements ReportsService {
 				responseList.removeIf(row -> !values.contains(String.valueOf(row.get(keep.getKey()))));
 			}
 		}
+		if (asTable)
+			addAmountReceivedTotal(model, responseList);
 
 		String extension =".xls";
 		if(StringUtils.equalsIgnoreCase("PDF", reportType))
@@ -151,6 +157,39 @@ public class ReportsServiceImpl implements ReportsService {
 		
 	}
 	
+	/**
+	 * A plain-table download skips the report's own generator, and with it the
+	 * "Tot. Amt Rec" line the receipt prints under its rows. This puts that total
+	 * back as a last row: the label in the first column, the sum under
+	 * AMOUNT_RECEIVED, so it lands in its own column in Excel and the PDF alike.
+	 * Reports without an AMOUNT_RECEIVED column are left as they are.
+	 */
+	private void addAmountReceivedTotal(ReportsMappingModel model, List<Map<String, Object>> responseList) {
+		if (responseList == null || responseList.isEmpty()
+				|| responseList.stream().noneMatch(row -> row.containsKey("AMOUNT_RECEIVED")))
+			return;
+		List<HeaderDto> headers = JsonUtility.jsonToList(model.getReportHeader(), HeaderDto.class);
+		if (headers == null || headers.isEmpty())
+			return;
+		BigDecimal total = BigDecimal.ZERO;
+		for (Map<String, Object> row : responseList) {
+			Object value = row.get("AMOUNT_RECEIVED");
+			if (value == null || StringUtils.isBlank(String.valueOf(value)))
+				continue;
+			try {
+				total = total.add(new BigDecimal(String.valueOf(value).trim()));
+			} catch (NumberFormatException e) {
+				log.warn("Skipping non-numeric AMOUNT_RECEIVED [{}] in the total", value);
+			}
+		}
+		Map<String, Object> totalRow = new LinkedHashMap<>();
+		String labelColumn = headers.get(0).getColumnName();
+		if (!"AMOUNT_RECEIVED".equals(labelColumn))
+			totalRow.put(labelColumn, "TOT AMT REC");
+		totalRow.put("AMOUNT_RECEIVED", total.setScale(2, RoundingMode.HALF_UP).toPlainString());
+		responseList.add(totalRow);
+	}
+
 	private List<Map<String, Object>> getReportData(ReportsMappingModel model, Map<String, Object> dataMap) throws Exception {
 						
 		if(ObjectUtils.isEmpty(model))
