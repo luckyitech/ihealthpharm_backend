@@ -10,7 +10,7 @@ public class SalesByPersonsDTO {
 	public SalesByPersonsDTO(String firstName, Double amount) {
 		super();
 		this.firstName = firstName;
-		this.amount = ((double)amount/1000);
+		this.amount = amount == null ? 0d : amount;
 	}
 	
 	
