@@ -2,6 +2,10 @@ package com.ihealthpharm.reports.service.impl;
 
 import java.io.File;
 import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.Set;
@@ -12,11 +16,13 @@ import java.util.List;
 import java.util.Map;
 
 import javax.servlet.http.HttpServletResponse;
-import javax.transaction.Transactional;
 
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.ColumnMapRowMapper;
+import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapperResultSetExtractor;
 import org.springframework.stereotype.Service;
 import org.springframework.util.ObjectUtils;
 
@@ -35,10 +41,29 @@ import com.ihealthpharm.reports.service.ReportsService;
 
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Deliberately NOT @Transactional.
+ *
+ * Many report procedures copy rows into a *_working table with
+ * INSERT ... SELECT joined to stock, sales and sales_items. Inside a
+ * transaction InnoDB keeps a shared lock on every row that copy read until
+ * the transaction ends - and with the whole service transactional that was
+ * after the PDF or spreadsheet had been written. On 5 Dec 2026 a year-long
+ * Sales Profit Attribution PDF held the stock rows for over an hour: every
+ * sale's item lines waited 50 s for them and failed, so bills were saved
+ * without items and stock was not deducted.
+ *
+ * Each report query now runs on its own auto-committed connection at
+ * READ COMMITTED (see runReportQuery), so the copy reads without locking
+ * and nothing is held while the file is built.
+ */
 @Service
-@Transactional
 @Slf4j
 public class ReportsServiceImpl implements ReportsService {
+
+	/** MySQL: a write at READ COMMITTED needs row-based binary logging. */
+	private static final int ER_BINLOG_STMT_MODE_AND_ROW_ENGINE = 1665;
+	private static final int ER_BINLOG_LOGGING_IMPOSSIBLE = 1598;
 
 	@Autowired
 	private ReportsMappingRepository reportsMappingRepository;
@@ -202,9 +227,49 @@ public class ReportsServiceImpl implements ReportsService {
 		log.info("SQL [{}]",SQL);
 		log.info("WhereClause[{}]",Whereclause);
 		
-		List<Map<String,Object>> responseList = jdbcTemplate.queryForList(SQL,Whereclause);	
-		
-		return responseList;
+		return runReportQuery(SQL, Whereclause);
+	}
+
+	/**
+	 * Runs a report's procedure without holding locks on the rows it reads.
+	 *
+	 * READ COMMITTED makes InnoDB read the source rows of INSERT ... SELECT as
+	 * a consistent snapshot instead of locking them, so a report can never make
+	 * a sale wait. The connection is auto-committed, and its isolation level is
+	 * put back before it returns to the pool.
+	 *
+	 * If the server logs statements rather than rows, MySQL refuses those
+	 * writes at READ COMMITTED; the query is then run once more at the
+	 * connection's own level. Still auto-committed, so any lock lasts only as
+	 * long as the copy itself, never while the file is built.
+	 */
+	private List<Map<String, Object>> runReportQuery(String sql, String whereClause) {
+		return jdbcTemplate.execute((ConnectionCallback<List<Map<String, Object>>>) con -> {
+			int originalIsolation = con.getTransactionIsolation();
+			try {
+				con.setTransactionIsolation(Connection.TRANSACTION_READ_COMMITTED);
+				return query(con, sql, whereClause);
+			} catch (SQLException e) {
+				if (e.getErrorCode() != ER_BINLOG_STMT_MODE_AND_ROW_ENGINE
+						&& e.getErrorCode() != ER_BINLOG_LOGGING_IMPOSSIBLE)
+					throw e;
+				log.warn("Report ran at READ COMMITTED was refused by binary logging ({}); running it at the default level",
+						e.getMessage());
+				con.setTransactionIsolation(originalIsolation);
+				return query(con, sql, whereClause);
+			} finally {
+				con.setTransactionIsolation(originalIsolation);
+			}
+		});
+	}
+
+	private static List<Map<String, Object>> query(Connection con, String sql, String whereClause) throws SQLException {
+		try (PreparedStatement ps = con.prepareStatement(sql)) {
+			ps.setObject(1, whereClause);
+			try (ResultSet rs = ps.executeQuery()) {
+				return new RowMapperResultSetExtractor<>(new ColumnMapRowMapper()).extractData(rs);
+			}
+		}
 	}
 
 	@Override
