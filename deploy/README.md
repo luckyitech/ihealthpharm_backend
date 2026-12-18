@@ -10,8 +10,9 @@ How the PC runs (checked 30 Nov 2026):
 - Java 8 (`C:\Program Files\Java\jdk1.8.0_301`): the backend is built on the PC with it.
 - Clones: `H:\Ihealthpharm\src\ihealthpharm_backend` and `H:\Ihealthpharm\src\ihealthpharm_frontend`,
   branch `deployment`. **Never edit files in the clones** - `git-deploy.ps1` refuses to pull over local edits.
-- The frontend is not built on the PC: the frontend repo carries the built `frontend/dist/angular`
-  (rebuild and commit it with every frontend change, with the relative API address).
+- The frontend is not built on the PC: the frontend repo carries the built `frontend/dist/angular`.
+  GitHub rebuilds and commits it on every frontend push to `deployment` (workflow `Build frontend`,
+  about 3 minutes). Wait for its "Rebuild dist" commit before running `2-PREPARE.bat`.
 
 ## A release
 
