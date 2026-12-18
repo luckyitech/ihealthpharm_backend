@@ -22,7 +22,7 @@ Open `H:\Ihealthpharm\src\ihealthpharm_backend\deploy` and double-click, in orde
 | `1-CHECK.bat` | any time | shows what is new on GitHub, waiting database changes, and the prepared release. Changes nothing. |
 | `2-PREPARE.bat` | during the day | pulls both repos, builds the backend, stages the release folder. Staff are not affected. |
 | `3-DEPLOY.bat` | **closing time** | applies database changes (type `MIGRATE`), backs up, swaps backend and frontend, restarts Tomcat, waits. Asks you to type `DEPLOY` first. |
-| `4-ROLLBACK.bat` | only if needed | puts back the version that was live before the last deploy. Asks you to type `ROLLBACK`. |
+| `4-ROLLBACK.bat` | only if needed | lists the saved versions and puts one back: Enter for the one live before the last deploy, or type an older one. Asks you to type `ROLLBACK`. |
 
 Then by hand: **Ctrl+Shift+R**, sign in, test sale, sales receipt, Receipts-screen receipt, a report download.
 
