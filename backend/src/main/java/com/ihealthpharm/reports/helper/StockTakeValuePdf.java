@@ -34,9 +34,8 @@ import lombok.extern.slf4j.Slf4j;
 
 /**
  * The Stock Take Value print: landscape, because the report has more columns
- * than a portrait page can show. Only the columns in WIDTHS are printed; the
- * rest (variance %, sale price, supplier, invoice) are in the grid and the
- * spreadsheet. The totals are rows of the data, printed in bold.
+ * than a portrait page can show. Only columns given a width below are printed.
+ * The totals are rows of the data, printed in bold.
  */
 @Component
 @Slf4j
@@ -47,7 +46,7 @@ public class StockTakeValuePdf extends ReportsPDFUtility {
 	private static final List<String> QUANTITIES = Arrays.asList("QTY_BEFORE", "ADJ_VARIANCE_QTY",
 			"VARIANCE_AFTER_ADJ_QTY", "QTY_AFTER");
 	private static final List<String> AMOUNTS = Arrays.asList("UNIT_PRICE", "VALUE_BEFORE", "VARIANCE_VALUE",
-			"VALUE_AFTER");
+			"VARIANCE_SALE_VALUE", "VALUE_AFTER");
 
 	/** Printed columns and their share of the page width. */
 	private static final Map<String, Float> WIDTHS = new LinkedHashMap<>();
@@ -62,11 +61,11 @@ public class StockTakeValuePdf extends ReportsPDFUtility {
 		WIDTHS.put("VALUE_BEFORE", 58f);
 		WIDTHS.put("ADJ_VARIANCE_QTY", 46f);
 		WIDTHS.put("VARIANCE_VALUE", 56f);
+		WIDTHS.put("VARIANCE_PERCENT", 48f);
+		WIDTHS.put("VARIANCE_SALE_VALUE", 60f);
 		WIDTHS.put("VARIANCE_AFTER_ADJ_QTY", 48f);
 		WIDTHS.put("QTY_AFTER", 38f);
 		WIDTHS.put("VALUE_AFTER", 58f);
-		WIDTHS.put("ADJUSTED_BY", 52f);
-		WIDTHS.put("REASON", 72f);
 	}
 
 	@Override
@@ -144,7 +143,8 @@ public class StockTakeValuePdf extends ReportsPDFUtility {
 
 	private PdfPCell cell(ReportsMappingModel model, String column, String text, Font font) {
 		PdfPCell cell = new PdfPCell(new Phrase(text, font));
-		boolean number = QUANTITIES.contains(column) || AMOUNTS.contains(column);
+		boolean number = QUANTITIES.contains(column) || AMOUNTS.contains(column)
+				|| "VARIANCE_PERCENT".equals(column);
 		cell.setHorizontalAlignment(number ? Element.ALIGN_RIGHT : Element.ALIGN_LEFT);
 		if (!model.isShowVerticalLines())
 			cell.setBorder(Rectangle.BOTTOM);

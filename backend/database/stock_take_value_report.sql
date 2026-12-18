@@ -5,7 +5,7 @@
 --
 -- One row per stock take entry in stock_adjustment (ENTRY_TYPE 'Stock Take'):
 -- quantity and purchase value before, the variance, and what was left after.
--- No new tables: it reads stock_adjustment, stock, items, supplier, employee.
+-- No new tables: it reads stock_adjustment, stock and items.
 --
 -- WHICH COLUMN IS WHICH
 --   stock_adjustment.PHYSICAL_STOCK     the quantity BEFORE the stock take
@@ -66,16 +66,10 @@ with entries as (
     sa.ADJUSTEMENT_STOCK - sa.PHYSICAL_STOCK as VARIANCE_QTY,
     ifnull(st.UNIT_PURCHASE_RATE,0) as RATE,
     1 - ifnull(st.PURCHASE_DISCOUNT_PERCENTAGE,0)/100 as LESS_DISCOUNT,
-    ifnull(st.UNIT_SALE_RATE,0) as SALE_PRICE,
-    trim(concat(ifnull(e.FIRST_NM,"")," ",ifnull(e.LAST_NM,""))) as ADJUSTED_BY,
-    ifnull(sa.REMARKS,"") as REASON,
-    ifnull(sp.SP_NAME,"") as SUPPLIER,
-    ifnull(st.INVOICE_NO,"") as INVOICE_NO
+    ifnull(st.UNIT_SALE_RATE,0) as SALE_PRICE
   from stock_adjustment sa
   inner join stock st on st.STOCK_ID = sa.STOCK_ID
-  inner join items i on i.ITEM_ID = st.ITEM_ID
-  left join supplier sp on sp.SUPPLIER_ID = st.SUPPLIER_ID
-  left join employee e on e.EMPLOYEE_ID = sa.LAST_UPDATE_USER_ID',
+  inner join items i on i.ITEM_ID = st.ITEM_ID',
   NEW_WHERE_CLAUSE, ' and sa.ENTRY_TYPE = "Stock Take"
 ), valued as (
   select entries.*,
@@ -94,27 +88,27 @@ with entries as (
     if(VARIANCE_QTY is null, null, 0) as VARIANCE_AFTER_ADJ_QTY,
     VALUE_AFTER,
     if(QTY_BEFORE > 0, round(VARIANCE_QTY * 100 / QTY_BEFORE, 1), null) as VARIANCE_PERCENT,
-    VARIANCE_SALE_VALUE, ADJUSTED_BY, REASON, SUPPLIER, INVOICE_NO
+    VARIANCE_SALE_VALUE
   from valued
   union all
   select 2, "TOTAL", null, null, "", concat("TOTAL (", count(*), " entries)"), "", "", "",
     sum(QTY_BEFORE), sum(QTY_AFTER), null, round(sum(VALUE_BEFORE),2),
     sum(VARIANCE_QTY), round(sum(VALUE_AFTER - VALUE_BEFORE),2), 0, round(sum(VALUE_AFTER),2),
-    null, round(sum(VARIANCE_SALE_VALUE),2), "", "", "", ""
+    null, round(sum(VARIANCE_SALE_VALUE),2)
   from valued where VARIANCE_QTY is not null having count(*) > 0
   union all
   select 3, "TOTAL", null, null, "", concat("SHORTAGE (", count(*), " entries)"), "", "", "",
     null, null, null, null, sum(VARIANCE_QTY), round(sum(VALUE_AFTER - VALUE_BEFORE),2), null, null,
-    null, round(sum(VARIANCE_SALE_VALUE),2), "", "", "", ""
+    null, round(sum(VARIANCE_SALE_VALUE),2)
   from valued where VARIANCE_QTY < 0 having count(*) > 0
   union all
   select 4, "TOTAL", null, null, "", concat("SURPLUS (", count(*), " entries)"), "", "", "",
     null, null, null, null, sum(VARIANCE_QTY), round(sum(VALUE_AFTER - VALUE_BEFORE),2), null, null,
-    null, round(sum(VARIANCE_SALE_VALUE),2), "", "", "", ""
+    null, round(sum(VARIANCE_SALE_VALUE),2)
   from valued where VARIANCE_QTY > 0 having count(*) > 0
   union all
   select 5, "TOTAL", null, null, "", concat("NOT VALUED, QTY MISSING (", count(*), " entries)"), "", "", "",
-    null, null, null, null, null, null, null, null, null, null, "", "", "", ""
+    null, null, null, null, null, null, null, null, null, null
   from valued where VARIANCE_QTY is null having count(*) > 0
 )
 select * from report order by SORT_GROUP, SYSTEM_DATE, ITEM_NM, STOCK_ADJUSTMENT_ID');
@@ -131,14 +125,14 @@ DELIMITER ;
 -- Register the report. Letterhead copied from the existing STOCK TAKE report.
 -- Shown on Reports > Stock to whoever may see that report.
 --
--- REPORT_HEADER drives the grid and the spreadsheet. Each quantity sits next to
--- its value, and "group" is the heading printed above neighbouring columns. The
--- PDF keeps that order but leaves out variance %, variance at sale price, supplier and
--- invoice, which would not fit (StockTakeValuePdf).
+-- REPORT_HEADER drives the grid, the spreadsheet and the PDF. Each quantity
+-- sits next to its value, and "group" is the heading printed above
+-- neighbouring columns. A column added here prints in the PDF only once
+-- StockTakeValuePdf gives it a width.
 -- ---------------------------------------------------------------------------
 SET @STVAL_INPUT = '[{"fieldName":"ITEM NAME","columnName":"ITEM_NM","type":"String","operator":"EQ","alias":"i."},{"fieldName":"FROM DATE","columnName":"FROM_SYSTEM_DATE","type":"DATE","operator":"GE","alias":"sa."},{"fieldName":"TO DATE","columnName":"TO_SYSTEM_DATE","type":"DATE","operator":"LE","alias":"sa."},{"fieldName":"RACK","columnName":"RACK","type":"String","operator":"LIKE","alias":"st."},{"fieldName":"ONLY DIFFERENCES","columnName":"ONLY_DIFFERENCES","type":"String","operator":"EQ","alias":"sa."}]';
 
-SET @STVAL_HEADER = '[{"displayName":"DATE","columnName":"STOCK_TAKE_DATE","position":1,"group":"BATCH"},{"displayName":"ITEM NAME","columnName":"ITEM_NM","position":2,"group":"BATCH"},{"displayName":"BATCH NO","columnName":"BATCH_NO","position":3,"group":"BATCH"},{"displayName":"EXPIRY","columnName":"EXPIRY_DT","position":4,"group":"BATCH"},{"displayName":"RACK / SHELF","columnName":"LOCATION","position":5,"group":"BATCH"},{"displayName":"UNIT PURCHASE PRICE","columnName":"UNIT_PRICE","position":6,"group":"PRICE"},{"displayName":"QTY BEFORE","columnName":"QTY_BEFORE","position":7,"group":"BEFORE"},{"displayName":"STOCK VALUE BEFORE","columnName":"VALUE_BEFORE","position":8,"group":"BEFORE"},{"displayName":"ADJUSTED VARIANCE QTY","columnName":"ADJ_VARIANCE_QTY","position":9,"group":"VARIANCE"},{"displayName":"VARIANCE VALUE","columnName":"VARIANCE_VALUE","position":10,"group":"VARIANCE"},{"displayName":"VARIANCE %","columnName":"VARIANCE_PERCENT","position":11,"group":"VARIANCE"},{"displayName":"VARIANCE AT SALE PRICE","columnName":"VARIANCE_SALE_VALUE","position":12,"group":"VARIANCE"},{"displayName":"QTY AFTER","columnName":"QTY_AFTER","position":13,"group":"AFTER"},{"displayName":"AFTER ADJ PURCHASE VALUE","columnName":"VALUE_AFTER","position":14,"group":"AFTER"},{"displayName":"VARIANCE AFTER ADJ QTY","columnName":"VARIANCE_AFTER_ADJ_QTY","position":15,"group":"AFTER"},{"displayName":"ADJUSTED BY","columnName":"ADJUSTED_BY","position":16,"group":"WHO AND WHY"},{"displayName":"REASON","columnName":"REASON","position":17,"group":"WHO AND WHY"},{"displayName":"SUPPLIER","columnName":"SUPPLIER","position":18,"group":"SOURCE"},{"displayName":"INVOICE NO","columnName":"INVOICE_NO","position":19,"group":"SOURCE"}]';
+SET @STVAL_HEADER = '[{"displayName":"DATE","columnName":"STOCK_TAKE_DATE","position":1,"group":"BATCH"},{"displayName":"ITEM NAME","columnName":"ITEM_NM","position":2,"group":"BATCH"},{"displayName":"BATCH NO","columnName":"BATCH_NO","position":3,"group":"BATCH"},{"displayName":"EXPIRY","columnName":"EXPIRY_DT","position":4,"group":"BATCH"},{"displayName":"RACK / SHELF","columnName":"LOCATION","position":5,"group":"BATCH"},{"displayName":"UNIT PURCHASE PRICE","columnName":"UNIT_PRICE","position":6,"group":"PRICE"},{"displayName":"QTY BEFORE","columnName":"QTY_BEFORE","position":7,"group":"BEFORE"},{"displayName":"STOCK VALUE BEFORE","columnName":"VALUE_BEFORE","position":8,"group":"BEFORE"},{"displayName":"ADJUSTED VARIANCE QTY","columnName":"ADJ_VARIANCE_QTY","position":9,"group":"VARIANCE"},{"displayName":"VARIANCE VALUE","columnName":"VARIANCE_VALUE","position":10,"group":"VARIANCE"},{"displayName":"VARIANCE %","columnName":"VARIANCE_PERCENT","position":11,"group":"VARIANCE"},{"displayName":"VARIANCE AT SALE PRICE","columnName":"VARIANCE_SALE_VALUE","position":12,"group":"VARIANCE"},{"displayName":"QTY AFTER","columnName":"QTY_AFTER","position":13,"group":"AFTER"},{"displayName":"AFTER ADJ PURCHASE VALUE","columnName":"VALUE_AFTER","position":14,"group":"AFTER"},{"displayName":"VARIANCE AFTER ADJ QTY","columnName":"VARIANCE_AFTER_ADJ_QTY","position":15,"group":"AFTER"}]';
 
 INSERT INTO `reports_mapping`
   (`REPORT_CODE`, `REPORT_NAME`, `STORED_PROCEDURE_NAME`, `INPUT_PARAMETERS`, `REPORT_HEADER`,
