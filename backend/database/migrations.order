@@ -49,6 +49,12 @@ alter_encrypt_passwords.sql
 two_factor_schema.sql
 
 
+# ---- 5. the Stock Take Value report ---------------------------------------------
+# One procedure + one reports_mapping row. Additive and re-runnable; it only reads
+# the existing stock take records.
+stock_take_value_report.sql
+
+
 # ---- deliberately NOT here -----------------------------------------------------
 #   schema.sql, stored_procedures.sql, triggers.sql, events.sql
 #       - build a database from nothing; destructive against a live one
