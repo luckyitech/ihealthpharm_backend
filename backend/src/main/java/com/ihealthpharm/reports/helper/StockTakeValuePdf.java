@@ -7,6 +7,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.exception.ExceptionUtils;
@@ -16,6 +17,7 @@ import org.springframework.util.ObjectUtils;
 import com.ihealthpharm.commons.JsonUtility;
 import com.ihealthpharm.reports.dto.HeaderDto;
 import com.ihealthpharm.reports.model.ReportsMappingModel;
+import com.itextpdf.text.BaseColor;
 import com.itextpdf.text.Document;
 import com.itextpdf.text.DocumentException;
 import com.itextpdf.text.Element;
@@ -107,9 +109,10 @@ public class StockTakeValuePdf extends ReportsPDFUtility {
 		table.setWidths(widths);
 		table.setWidthPercentage(100);
 
+		addGroupHeadings(table, headers);
 		for (HeaderDto header : headers)
 			table.addCell(cell(model, header.getColumnName(), header.getDisplayName(), headerFont));
-		table.setHeaderRows(1);
+		table.setHeaderRows(2);
 
 		for (Map<String, Object> row : responseList) {
 			Font font = "TOTAL".equals(row.get("ROW_KIND")) ? TOTAL_FONT : title06;
@@ -118,6 +121,25 @@ public class StockTakeValuePdf extends ReportsPDFUtility {
 						format(header.getColumnName(), row.get(header.getColumnName())), font));
 		}
 		document.add(table);
+	}
+
+	/** One centred heading over each run of columns in the same group. */
+	private void addGroupHeadings(PdfPTable table, List<HeaderDto> headers) {
+		int start = 0;
+		while (start < headers.size()) {
+			String group = headers.get(start).getGroup();
+			int end = start + 1;
+			while (end < headers.size() && Objects.equals(group, headers.get(end).getGroup()))
+				end++;
+			PdfPCell heading = new PdfPCell(new Phrase(Objects.toString(group, ""), headerFont));
+			heading.setColspan(end - start);
+			heading.setHorizontalAlignment(Element.ALIGN_CENTER);
+			heading.setBackgroundColor(BaseColor.LIGHT_GRAY);
+			heading.setBorderColor(BaseColor.WHITE);
+			heading.setPaddingBottom(4);
+			table.addCell(heading);
+			start = end;
+		}
 	}
 
 	private PdfPCell cell(ReportsMappingModel model, String column, String text, Font font) {

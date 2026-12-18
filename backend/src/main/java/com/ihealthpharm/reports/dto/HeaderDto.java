@@ -16,4 +16,6 @@ public class HeaderDto implements Serializable{
 	private int position;
 	private float width;
 	private String format;
+	/** Optional heading shown above neighbouring columns that share it. */
+	private String group;
 }
