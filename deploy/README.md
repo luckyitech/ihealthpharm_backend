@@ -15,7 +15,18 @@ How the PC runs (checked 30 Nov 2026):
 
 ## A release
 
-Paste each line into PowerShell on the PC (`$d` first):
+Open `H:\Ihealthpharm\src\ihealthpharm_backend\deploy` and double-click, in order:
+
+| file | when | what it does |
+|---|---|---|
+| `1-CHECK.bat` | any time | shows what is new on GitHub, waiting database changes, and the prepared release. Changes nothing. |
+| `2-PREPARE.bat` | during the day | pulls both repos, builds the backend, stages the release folder. Staff are not affected. |
+| `3-DEPLOY.bat` | **closing time** | applies database changes (type `MIGRATE`), backs up, swaps backend and frontend, restarts Tomcat, waits. Asks you to type `DEPLOY` first. |
+| `4-ROLLBACK.bat` | only if needed | puts back the version that was live before the last deploy. Asks you to type `ROLLBACK`. |
+
+Then by hand: **Ctrl+Shift+R**, sign in, test sale, sales receipt, Receipts-screen receipt, a report download.
+
+The batch files only call the scripts below, which can still be pasted into PowerShell one at a time (`$d` first):
 
 ```powershell
 $d = 'H:\Ihealthpharm\src\ihealthpharm_backend\deploy'
@@ -27,8 +38,6 @@ powershell -ExecutionPolicy Bypass -File $d\migrate.ps1 -Up            # apply; 
 powershell -ExecutionPolicy Bypass -File $d\tomcat-deploy.ps1 -Check   # checks the staged release; changes nothing
 powershell -ExecutionPolicy Bypass -File $d\tomcat-deploy.ps1          # CLOSING TIME: backup, stop, swap, start, wait
 ```
-
-Then by hand: **Ctrl+Shift+R**, sign in, test sale, sales receipt, Receipts-screen receipt, a report download.
 
 ## Rollback
 
