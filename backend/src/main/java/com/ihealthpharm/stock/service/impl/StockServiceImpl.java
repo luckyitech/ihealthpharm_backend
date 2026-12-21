@@ -12,6 +12,7 @@ import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +38,9 @@ import lombok.extern.slf4j.Slf4j;
 @Transactional
 @Slf4j
 public class StockServiceImpl implements StockService {
+
+	/** Sales search order: the batches to sell first come first, whichever product they are. */
+	private static final Sort NEAREST_EXPIRY_FIRST = Sort.by("expiryDt", "item.itemName", "stockId");
 
 	@Autowired
 	StockRepository  stockRepository;
@@ -281,7 +285,7 @@ public class StockServiceImpl implements StockService {
 
 	@Override
 	public List<StockModel> findByItemAndPharmacy(String searchTerm,String searchCode, Integer pharmacyId, Integer pageNumber, Integer pageSize) {
-		Pageable limit = new PageRequest(pageNumber,pageSize);
+		Pageable limit = PageRequest.of(pageNumber, pageSize, NEAREST_EXPIRY_FIRST);
 		List<StockModel> res=null;
 		if(searchCode.equalsIgnoreCase("Item Name"))
 		{
@@ -305,7 +309,7 @@ public class StockServiceImpl implements StockService {
 		}
 		else if(searchCode.equalsIgnoreCase("BarCode"))
 		{
-			res = stockRepository.findStockByQRBarCodeNumberAndPharmacyId(searchTerm,pharmacyId);
+			res = stockRepository.findStockByQRBarCodeNumberAndPharmacyId(searchTerm,pharmacyId,NEAREST_EXPIRY_FIRST);
 		}
 		return res;
 	}
@@ -313,33 +317,33 @@ public class StockServiceImpl implements StockService {
 
 	@Override
 	public List<StockModel> findByItemAndPharmacyInEditStock(String searchTerm, String searchCode,
-			Integer pharmacyId, Integer pageNumber, Integer pageSize) {
+			Integer pharmacyId, boolean includeZero, Integer pageNumber, Integer pageSize) {
 		Pageable limit = new PageRequest(pageNumber,pageSize);
 		List<StockModel> res=null;
 		if(searchCode.equalsIgnoreCase("Item Name"))
 		{
-			res = stockRepository.findStockByItemNameAndPharmacyIdInEditStock(searchTerm,pharmacyId,limit);
+			res = stockRepository.findStockByItemNameAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero,limit);
 		}
 		else if(searchCode.equalsIgnoreCase("Item Code"))
 		{
-			res = stockRepository.findStockByItemCodeAndPharmacyIdInEditStock(searchTerm,pharmacyId,limit);
+			res = stockRepository.findStockByItemCodeAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero,limit);
 		}
 		else if(searchCode.equalsIgnoreCase("Description"))
 		{
-			res = stockRepository.findStockByItemDescriptionAndPharmacyIdInEditStock(searchTerm,pharmacyId,limit);
+			res = stockRepository.findStockByItemDescriptionAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero,limit);
 		}
 		else if(searchCode.equalsIgnoreCase("Batch Number"))
 		{
-			res = stockRepository.findStockByBatchNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId,limit);
+			res = stockRepository.findStockByBatchNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero,limit);
 		}
 		else if(searchCode.equalsIgnoreCase("Generic Name"))
 		{
-			res = stockRepository.findStockByItemGenericNameAndPharmacyIdInEditStock(searchTerm,pharmacyId,limit);
+			res = stockRepository.findStockByItemGenericNameAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero,limit);
 
 		}
 		else if(searchCode.equalsIgnoreCase("BarCode"))
 		{
-			res = stockRepository.findStockByQRBarCodeNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId);
+			res = stockRepository.findStockByQRBarCodeNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero);
 		}
 
 		return res;
@@ -386,32 +390,32 @@ public class StockServiceImpl implements StockService {
 
 
 	@Override
-	public Integer findByItemAndPharmacyCountInEditStock(String searchTerm, String searchCode, Integer pharmacyId) {
+	public Integer findByItemAndPharmacyCountInEditStock(String searchTerm, String searchCode, Integer pharmacyId, boolean includeZero) {
 		Integer res=0;
 		if(searchCode.equalsIgnoreCase("Item Name"))
 		{
-			res = stockRepository.findStockByItemNameAndPharmacyIdInEditStock(searchTerm,pharmacyId);
+			res = stockRepository.findStockByItemNameAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero);
 		}
 		else if(searchCode.equalsIgnoreCase("Item Code"))
 		{
-			res = stockRepository.findStockByItemCodeAndPharmacyIdInEditStock(searchTerm,pharmacyId);
+			res = stockRepository.findStockByItemCodeAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero);
 		}
 		else if(searchCode.equalsIgnoreCase("Description"))
 		{
-			res = stockRepository.findStockByItemDescriptionAndPharmacyIdInEditStock(searchTerm,pharmacyId);
+			res = stockRepository.findStockByItemDescriptionAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero);
 		}
 		else if(searchCode.equalsIgnoreCase("Batch Number"))
 		{
-			res = stockRepository.findStockByBatchNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId);
+			res = stockRepository.findStockByBatchNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero);
 		}
 		else if(searchCode.equalsIgnoreCase("Generic Name"))
 		{
-			res = stockRepository.findStockByItemGenericNameAndPharmacyIdInEditStock(searchTerm,pharmacyId);
+			res = stockRepository.findStockByItemGenericNameAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero);
 		}
 		
 		else if(searchCode.equalsIgnoreCase("BarCode"))
 		{
-			res = stockRepository.findStockCountByQRBarCodeNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId);
+			res = stockRepository.findStockCountByQRBarCodeNumberAndPharmacyIdInEditStock(searchTerm,pharmacyId,includeZero);
 		}
 
 

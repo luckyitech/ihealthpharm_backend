@@ -4,6 +4,7 @@ import java.util.Date;
 import java.util.List;
 
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -21,6 +22,9 @@ import com.ihealthpharm.stock.model.StockModel;
 
 @Repository
 public interface StockRepository extends JpaRepository<StockModel, Integer> {
+
+	/** Edit Stock searches: leaves out rows with no quantity unless includeZero. Negative rows always stay. */
+	String ZERO_FILTER = "and (s.quantity<>0 or true=:includeZero) ";
 
 	List<StockModel> findAllByOrderByCreationTimeStampDesc();
 
@@ -44,14 +48,15 @@ public interface StockRepository extends JpaRepository<StockModel, Integer> {
 
 	// find stock by item name
 	@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemName like :searchTerm% "
-			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0 order by i.itemName,s.expiryDt asc")
+			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0")
 	List<StockModel> findStockByItemNameAndPharmacyId(@Param("searchTerm") String itemName,
 			@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
 
 	// find stock by barcode
 	@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.barcode like %:searchTerm% "
-			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0 order by i.itemName,s.expiryDt asc")
-	List<StockModel> findStockByQRBarCodeNumberAndPharmacyId(@Param("searchTerm")String searchTerm, @Param("pharmacyId")Integer pharmacyId);
+			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0")
+	List<StockModel> findStockByQRBarCodeNumberAndPharmacyId(@Param("searchTerm")String searchTerm, @Param("pharmacyId")Integer pharmacyId,
+			Sort sort);
 	
 	@Query("select count(s) from stock s inner join items i on s.item.itemId=i.itemId where s.barcode like %:searchTerm% "
 			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0 order by i.itemName,s.expiryDt asc")
@@ -59,19 +64,19 @@ public interface StockRepository extends JpaRepository<StockModel, Integer> {
 	
 	// find stock by item code
 	@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemCode like :searchTerm% "
-			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0 order by i.itemName,s.expiryDt asc")
+			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0")
 	List<StockModel> findStockByItemCodeAndPharmacyId(@Param("searchTerm") String searchTerm,
 			@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
 
 	// find stock by item Description
 	@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemDescription like %:searchTerm% "
-			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0 order by i.itemName,s.expiryDt asc")
+			+ "and s.pharmacy.pharmacyId=:pharmacyId and s.quantity>0")
 	List<StockModel> findStockByItemDescriptionAndPharmacyId(@Param("searchTerm") String searchTerm,
 			@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
 
 	// find stock by stock batch number
 	@Query("select s from stock s  where s.batchNo like :searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId "
-			+ "and s.quantity>0 order by s.expiryDt asc")
+			+ "and s.quantity>0")
 	List<StockModel> findStockByBatchNumberAndPharmacyId(@Param("searchTerm") String searchTerm,
 			@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
 
@@ -79,7 +84,7 @@ public interface StockRepository extends JpaRepository<StockModel, Integer> {
 	@Query("select s from stock s inner join items i on s.item.itemId=i.itemId inner join "
 			+ "items_generic_names ig on ig.itemGenericNameId=i.itemGenericName.itemGenericNameId "
 			+ "where ig.genericName like %:searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId "
-					+ "and s.quantity>0 order by i.itemName,s.expiryDt asc")
+					+ "and s.quantity>0")
 	List<StockModel> findStockByItemGenericNameAndPharmacyId(@Param("searchTerm") String searchTerm,
 			@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
 
@@ -274,78 +279,74 @@ public interface StockRepository extends JpaRepository<StockModel, Integer> {
 	
 	// find stock by item name In Edit Stock
 		@Query("select count(s) from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemName like :searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		Integer findStockByItemNameAndPharmacyIdInEditStock(@Param("searchTerm") String itemName,
-				@Param("pharmacyId") Integer pharmacyId);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero);
 
 		// find stock by item code In EditStock
 		@Query("select count(s) from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemCode like :searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		Integer findStockByItemCodeAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero);
 
 		// find stock by item Description In EditStock
 		@Query("select count(s) from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemDescription like %:searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		Integer findStockByItemDescriptionAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero);
 
 		// find stock by stock batch number In EditStock
-		@Query("select count(s) from stock s  where s.batchNo like :searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId "
-				+ "order by s.expiryDt asc")
+		@Query("select count(s) from stock s  where s.batchNo like :searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by s.expiryDt asc")
 		Integer findStockByBatchNumberAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero);
 
 		// find stock by item generic name In EditStock
 		@Query("select count(s) from stock s inner join items i on s.item.itemId=i.itemId inner join "
 				+ "items_generic_names ig on ig.itemGenericNameId=i.itemGenericName.itemGenericNameId "
-				+ "where ig.genericName like %:searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId "
-						+ "order by i.itemName,s.expiryDt asc")
+				+ "where ig.genericName like %:searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		Integer findStockByItemGenericNameAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero);
 	
 		
 		
 		// find stock by item name In EditStock
 		@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemName like :searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		List<StockModel> findStockByItemNameAndPharmacyIdInEditStock(@Param("searchTerm") String itemName,
-				@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero, Pageable pageable);
 
 		
 		// find stock by item code In EditStock
 		@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemCode like :searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		List<StockModel> findStockByItemCodeAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero, Pageable pageable);
 
 		// find stock by item Description In EditStock
 		@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.item.itemDescription like %:searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		List<StockModel> findStockByItemDescriptionAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero, Pageable pageable);
 
 		// find stock by stock batch number In EditStock
-		@Query("select s from stock s  where s.batchNo like :searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId "
-				+ "order by s.expiryDt asc")
+		@Query("select s from stock s  where s.batchNo like :searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by s.expiryDt asc")
 		List<StockModel> findStockByBatchNumberAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero, Pageable pageable);
 
 		// find stock by item generic name In EditStock
 		@Query("select s from stock s inner join items i on s.item.itemId=i.itemId inner join "
 				+ "items_generic_names ig on ig.itemGenericNameId=i.itemGenericName.itemGenericNameId "
-				+ "where ig.genericName like %:searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId "
-						+ "order by i.itemName,s.expiryDt asc")
+				+ "where ig.genericName like %:searchTerm% " + "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
 		List<StockModel> findStockByItemGenericNameAndPharmacyIdInEditStock(@Param("searchTerm") String searchTerm,
-				@Param("pharmacyId") Integer pharmacyId, Pageable pageable);
+				@Param("pharmacyId") Integer pharmacyId, @Param("includeZero") boolean includeZero, Pageable pageable);
 
 		@Query("select count(s) from stock s inner join items i on s.item.itemId=i.itemId where s.barcode like %:searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
-		Integer findStockCountByQRBarCodeNumberAndPharmacyIdInEditStock(@Param("searchTerm")String searchTerm, @Param("pharmacyId")Integer pharmacyId);
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
+		Integer findStockCountByQRBarCodeNumberAndPharmacyIdInEditStock(@Param("searchTerm")String searchTerm, @Param("pharmacyId")Integer pharmacyId, @Param("includeZero") boolean includeZero);
 
 		@Query("select s from stock s inner join items i on s.item.itemId=i.itemId where s.barcode like %:searchTerm% "
-				+ "and s.pharmacy.pharmacyId=:pharmacyId order by i.itemName,s.expiryDt asc")
-		List<StockModel> findStockByQRBarCodeNumberAndPharmacyIdInEditStock(@Param("searchTerm")String searchTerm, @Param("pharmacyId")Integer pharmacyId);
+				+ "and s.pharmacy.pharmacyId=:pharmacyId " + ZERO_FILTER + "order by i.itemName,s.expiryDt asc")
+		List<StockModel> findStockByQRBarCodeNumberAndPharmacyIdInEditStock(@Param("searchTerm")String searchTerm, @Param("pharmacyId")Integer pharmacyId, @Param("includeZero") boolean includeZero);
 		
 	
 }
