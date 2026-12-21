@@ -107,9 +107,9 @@ public interface StockService {
 
 	StockModel findByItemBatchExpiryAndPharmacy(String itemName, String batchNo, String expiryDt, Integer pharmacyId);
 
-	Integer findByItemAndPharmacyCountInEditStock(String searchTerm, String searchCode, Integer pharmacyId);
+	Integer findByItemAndPharmacyCountInEditStock(String searchTerm, String searchCode, Integer pharmacyId, boolean includeZero);
 
-	List<StockModel> findByItemAndPharmacyInEditStock(String searchTerm, String searchCode, Integer pharmacyId,
+	List<StockModel> findByItemAndPharmacyInEditStock(String searchTerm, String searchCode, Integer pharmacyId, boolean includeZero,
 			Integer pageNumber, Integer pageSize);
 
 	Integer updateStockMrp(Integer stockId, Double mrp);
