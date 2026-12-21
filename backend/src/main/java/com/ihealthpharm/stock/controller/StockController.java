@@ -219,9 +219,9 @@ public class StockController {
 	
 	
 	@GetMapping("/getstockbyitemandpharmacyidInEditStock")
-	public ResponseEntity<BaseDto<List<StockModel>>> getStockByItemNameAndPharmacyInEditStock(@RequestParam String searchTerm,@RequestParam String searchCode, @RequestParam Integer pharmacyId, @RequestParam(defaultValue="true") boolean includeZero,
+	public ResponseEntity<BaseDto<List<StockModel>>> getStockByItemNameAndPharmacyInEditStock(@RequestParam String searchTerm,@RequestParam String searchCode, @RequestParam Integer pharmacyId, @RequestParam(defaultValue="true") boolean includeOlderZero,
 			@RequestParam Integer pageNumber,@RequestParam Integer pageSize){
-		List<StockModel> result = stockService.findByItemAndPharmacyInEditStock(searchTerm,searchCode,pharmacyId,includeZero,pageNumber,pageSize);
+		List<StockModel> result = stockService.findByItemAndPharmacyInEditStock(searchTerm,searchCode,pharmacyId,includeOlderZero,pageNumber,pageSize);
 
 		return new BaseDto<>(result, stockHelper.getRetrieveStockMessage(), OK).respond();
 	}
@@ -243,8 +243,8 @@ public class StockController {
 	}
 	
 	@GetMapping("/getstockbyitemandpharmacyidcountInEditStock")
-	public ResponseEntity<BaseDto<Integer>> getStockByItemNameAndPharmacyCountInEditStock(@RequestParam String searchTerm,@RequestParam String searchCode, @RequestParam Integer pharmacyId, @RequestParam(defaultValue="true") boolean includeZero){
-		Integer result = stockService.findByItemAndPharmacyCountInEditStock(searchTerm,searchCode,pharmacyId,includeZero);
+	public ResponseEntity<BaseDto<Integer>> getStockByItemNameAndPharmacyCountInEditStock(@RequestParam String searchTerm,@RequestParam String searchCode, @RequestParam Integer pharmacyId, @RequestParam(defaultValue="true") boolean includeOlderZero){
+		Integer result = stockService.findByItemAndPharmacyCountInEditStock(searchTerm,searchCode,pharmacyId,includeOlderZero);
 
 		return new BaseDto<>(result, stockHelper.getRetrieveStockMessage(), OK).respond();
 	}

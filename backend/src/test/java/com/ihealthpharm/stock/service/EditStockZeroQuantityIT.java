@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import java.util.Date;
 import java.util.List;
 
 import org.junit.Before;
@@ -18,14 +19,16 @@ import org.springframework.transaction.annotation.Transactional;
 import com.ihealthpharm.stock.model.StockModel;
 
 /**
- * Edit Stock leaves out zero-quantity rows unless they are asked for, in the
- * list and in the row count. Named *IT because it needs a populated database;
+ * Edit Stock leaves out zero-quantity rows entered before December 2025 unless
+ * they are asked for, in the list and in the row count. Named *IT because it needs a populated database;
  * it only reads.
  */
 @RunWith(SpringRunner.class)
 @SpringBootTest
 @Transactional(readOnly = true)
 public class EditStockZeroQuantityIT {
+
+	private static final Date OLDER_THAN = java.sql.Date.valueOf("2025-12-01");
 
 	private static final String[] SEARCH_CODES = { "Item Name", "Item Code", "Description", "Batch Number", "Generic Name", "BarCode" };
 
@@ -43,31 +46,31 @@ public class EditStockZeroQuantityIT {
 	}
 
 	@Test
-	public void zeroRowsAreCountedOnlyWhenAskedFor() {
+	public void olderZeroRowsAreCountedOnlyWhenAskedFor() {
 		for (String searchCode : SEARCH_CODES) {
 			int all = count(searchCode, true);
-			int notZero = count(searchCode, false);
-			System.out.println("ZERO-CHECK " + searchCode + " all=" + all + " notZero=" + notZero);
-			assertTrue(searchCode, notZero <= all);
+			int withoutOlderZero = count(searchCode, false);
+			System.out.println("ZERO-CHECK " + searchCode + " all=" + all + " withoutOlderZero=" + withoutOlderZero);
+			assertTrue(searchCode, withoutOlderZero < all);
 		}
 		assertEquals(rowsInDatabase(""), count("Batch Number", true));
-		assertEquals(rowsInDatabase(" and QUANTITY<>0"), count("Batch Number", false));
+		assertEquals(rowsInDatabase(" and (QUANTITY<>0 or CREATION_TS>='2025-12-01')"), count("Batch Number", false));
 	}
 
 	@Test
-	public void zeroRowsAreListedOnlyWhenAskedFor() {
+	public void olderZeroRowsAreListedOnlyWhenAskedFor() {
 		for (String searchCode : SEARCH_CODES) {
-			assertFalse(searchCode, hasZeroRow(list(searchCode, false)));
+			assertFalse(searchCode, hasOlderZeroRow(list(searchCode, false)));
 		}
-		assertTrue(hasZeroRow(list("Item Name", true)));
+		assertTrue(hasOlderZeroRow(list("Item Name", true)));
 	}
 
-	private int count(String searchCode, boolean includeZero) {
-		return stockService.findByItemAndPharmacyCountInEditStock(searchTerm(searchCode), searchCode, pharmacyId, includeZero);
+	private int count(String searchCode, boolean includeOlderZero) {
+		return stockService.findByItemAndPharmacyCountInEditStock(searchTerm(searchCode), searchCode, pharmacyId, includeOlderZero);
 	}
 
-	private List<StockModel> list(String searchCode, boolean includeZero) {
-		return stockService.findByItemAndPharmacyInEditStock(searchTerm(searchCode), searchCode, pharmacyId, includeZero, 0, 200);
+	private List<StockModel> list(String searchCode, boolean includeOlderZero) {
+		return stockService.findByItemAndPharmacyInEditStock(searchTerm(searchCode), searchCode, pharmacyId, includeOlderZero, 0, 200);
 	}
 
 	/** The barcode list is not paged, so it is searched by a longer term to keep it short. */
@@ -75,8 +78,12 @@ public class EditStockZeroQuantityIT {
 		return "BarCode".equals(searchCode) ? "123" : "";
 	}
 
-	private boolean hasZeroRow(List<StockModel> rows) {
-		return rows.stream().anyMatch(row -> row.getQuantity() == null || row.getQuantity() == 0);
+	private boolean hasOlderZeroRow(List<StockModel> rows) {
+		return rows.stream().anyMatch(row -> isZero(row) && row.getCreationTimeStamp().before(OLDER_THAN));
+	}
+
+	private boolean isZero(StockModel row) {
+		return row.getQuantity() == null || row.getQuantity() == 0;
 	}
 
 	private int rowsInDatabase(String condition) {
