@@ -16,7 +16,8 @@ public interface StockService {
 
 	List<StockModel> saveStock(List<StockModel> stockModel);
 
-	StockModel updateStock(StockModel stockModel);
+	/** Saves one stock row; when its rack or shelf changed, the rest of the batch moves with it. */
+	StockModel updateStock(StockModel stockModel, String userName);
 
 	List<StockModel> updateStocks(List<StockModel> stockModels);
 

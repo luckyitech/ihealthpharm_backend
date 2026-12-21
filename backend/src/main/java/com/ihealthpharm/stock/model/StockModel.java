@@ -13,6 +13,7 @@ import javax.persistence.ManyToOne;
 import javax.persistence.OneToOne;
 import javax.persistence.Temporal;
 import javax.persistence.TemporalType;
+import javax.persistence.Transient;
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.ihealthpharm.masters.model.AuditModel;
@@ -152,4 +153,8 @@ public class StockModel extends AuditModel {
 	@OneToOne
 	@JoinColumn(name = "TAX_CATEGORY_ID")
 	TaxCategoryModel taxCategoryModel;
+
+	/** Set by Edit Stock for its message: how many other rows of the batch moved too. Not stored. */
+	@Transient
+	private Integer otherLinesMoved;
 }

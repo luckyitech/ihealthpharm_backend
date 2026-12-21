@@ -214,6 +214,24 @@ public interface StockRepository extends JpaRepository<StockModel, Integer> {
 	@Query("update stock s set s.mrp=:mrp where s.stockId=:stockId")
 	Integer updateStockMrp(@Param("stockId") Integer stockId, @Param("mrp") Double mrp);
 
+	/** The other stock rows of a batch that are not already at this rack and shelf: id, rack, shelf. */
+	@Query("select s.stockId, s.rack, s.shelf from stock s "
+			+ "where s.item.itemId=:itemId and s.pharmacy.pharmacyId=:pharmacyId and s.batchNo=:batchNo and s.stockId<>:stockId "
+			+ "and (s.rack is null or s.rack<>:rack or s.shelf is null or s.shelf<>:shelf) order by s.stockId")
+	List<Object[]> findOtherBatchRowsNotAt(@Param("stockId") Integer stockId, @Param("itemId") Integer itemId,
+			@Param("pharmacyId") Integer pharmacyId, @Param("batchNo") String batchNo, @Param("rack") String rack,
+			@Param("shelf") String shelf);
+
+	/**
+	 * Writes the location columns only, so quantities and prices that changed in
+	 * the meantime are kept.
+	 */
+	@Transactional
+	@Modifying
+	@Query("update stock s set s.rack=:rack, s.shelf=:shelf where s.stockId in (:stockIds)")
+	Integer updateLocation(@Param("stockIds") List<Integer> stockIds, @Param("rack") String rack,
+			@Param("shelf") String shelf);
+
 	@Query("select new  com.ihealthpharm.masters.dto.ItemsForStockAdjustDTO(s.stockId,i.itemName,s.item.itemId,s.invoiceNo,s.remarks,s.rack,s.batchNo,s.expiryDt,s.quantity,s.quantity,s.shelf) from stock s inner join items i on s.item=i.itemId where s.stockId=:stockId order by i.itemName,s.batchNo asc")
 	List<ItemsForStockAdjustDTO> getStockRecordById(@Param("stockId") Integer stockId);
 

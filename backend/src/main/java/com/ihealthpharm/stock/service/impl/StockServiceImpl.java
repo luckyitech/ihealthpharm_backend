@@ -8,6 +8,7 @@ import java.util.Objects;
 
 import javax.transaction.Transactional;
 
+import org.apache.commons.lang3.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -16,13 +17,17 @@ import org.springframework.stereotype.Service;
 
 import com.ihealthpharm.exception.IHealthPharmException;
 import com.ihealthpharm.masters.dto.ItemsForStockAdjustDTO;
+import com.ihealthpharm.masters.model.EmployeeCredentialsModel;
 import com.ihealthpharm.masters.model.ItemsModel;
 import com.ihealthpharm.masters.model.PharmacyModel;
+import com.ihealthpharm.masters.service.EmployeeCredentialsService;
+import com.ihealthpharm.stock.dao.StockLocationLogRepository;
 import com.ihealthpharm.stock.dao.StockRepository;
 import com.ihealthpharm.stock.dto.StockAdjustmentDTO;
 import com.ihealthpharm.stock.dto.StockProfitDTO;
 import com.ihealthpharm.stock.dto.StockRevenueDTO;
 import com.ihealthpharm.stock.helper.StockHelper;
+import com.ihealthpharm.stock.model.StockLocationLogModel;
 import com.ihealthpharm.stock.model.StockModel;
 import com.ihealthpharm.stock.service.StockService;
 
@@ -38,6 +43,12 @@ public class StockServiceImpl implements StockService {
 
 	@Autowired
 	StockHelper stockHelper;
+
+	@Autowired
+	private StockLocationLogRepository stockLocationLogRepository;
+
+	@Autowired
+	private EmployeeCredentialsService employeeCredentialsService;
 
 	@Override
 	public StockModel saveStock(StockModel stockModel) {
@@ -56,14 +67,96 @@ public class StockServiceImpl implements StockService {
 	}
 
 	@Override
-	public StockModel updateStock(StockModel stockModel) {
+	public StockModel updateStock(StockModel stockModel, String userName) {
 		StockModel model = getStockModel(stockModel.getStockId());
 		if (!Objects.nonNull(model)) {
 			throw new IHealthPharmException(stockHelper.getNotFoundStockMessage(), HttpStatus.NOT_FOUND);
 		}
+		// Read before saving: the save writes the new values into this same object.
+		StockLocationLogModel before = new StockLocationLogModel();
+		before.setStockId(model.getStockId());
+		before.setBatchNo(model.getBatchNo());
+		before.setOldRack(model.getRack());
+		before.setOldShelf(model.getShelf());
+		if (model.getItem() != null) {
+			before.setItemId(model.getItem().getItemId());
+			before.setItemCode(model.getItem().getItemCode());
+		}
+		if (model.getPharmacy() != null) {
+			before.setPharmacyId(model.getPharmacy().getPharmacyId());
+		}
+
 		model = stockRepository.save(stockModel);
+
+		if (!Objects.equals(before.getOldRack(), model.getRack())
+				|| !Objects.equals(before.getOldShelf(), model.getShelf())) {
+			model.setOtherLinesMoved(moveRestOfBatch(before, model, userName));
+		}
 		log.info("Stock data with ID : " + model.getStockId() + " updated succesfully");
 		return model;
+	}
+
+	/**
+	 * Each delivery of a batch is its own stock row, but the batch sits in one
+	 * place, so the other rows follow when one is moved. The item and batch are
+	 * those the row had before the edit, as the other rows still carry them.
+	 * Every row that moves, the edited one included, is logged.
+	 *
+	 * @return how many other rows moved
+	 */
+	private int moveRestOfBatch(StockLocationLogModel before, StockModel moved, String userName) {
+		Integer changedBy = findEmployeeId(userName);
+		List<StockLocationLogModel> logs = new ArrayList<>();
+		logs.add(locationLog(before, moved, before.getStockId(), before.getOldRack(), before.getOldShelf(), changedBy));
+
+		List<Integer> otherStockIds = new ArrayList<>();
+		if (before.getItemId() != null && before.getPharmacyId() != null && StringUtils.isNotBlank(before.getBatchNo())
+				&& moved.getRack() != null && moved.getShelf() != null) {
+			for (Object[] row : stockRepository.findOtherBatchRowsNotAt(before.getStockId(), before.getItemId(),
+					before.getPharmacyId(), before.getBatchNo(), moved.getRack(), moved.getShelf())) {
+				Integer stockId = (Integer) row[0];
+				otherStockIds.add(stockId);
+				logs.add(locationLog(before, moved, stockId, (String) row[1], (String) row[2], changedBy));
+			}
+		}
+		if (!otherStockIds.isEmpty()) {
+			stockRepository.updateLocation(otherStockIds, moved.getRack(), moved.getShelf());
+		}
+		stockLocationLogRepository.saveAll(logs);
+		log.info("Batch {} moved with stock ID {}, other rows moved: {}", before.getBatchNo(), before.getStockId(),
+				otherStockIds);
+		return otherStockIds.size();
+	}
+
+	private StockLocationLogModel locationLog(StockLocationLogModel before, StockModel moved, Integer stockId,
+			String oldRack, String oldShelf, Integer changedBy) {
+		StockLocationLogModel entry = new StockLocationLogModel();
+		entry.setStockId(stockId);
+		entry.setItemId(before.getItemId());
+		entry.setItemCode(before.getItemCode());
+		entry.setPharmacyId(before.getPharmacyId());
+		entry.setBatchNo(before.getBatchNo());
+		entry.setOldRack(oldRack);
+		entry.setOldShelf(oldShelf);
+		entry.setNewRack(moved.getRack());
+		entry.setNewShelf(moved.getShelf());
+		entry.setChangedBy(changedBy);
+		entry.setChangedAt(new Date());
+		entry.setSourceScreen(StockLocationLogModel.SOURCE_EDIT_STOCK);
+		entry.setCreatedUser(changedBy != null ? changedBy.toString() : null);
+		entry.setLastUpdateUser(changedBy);
+		entry.setActiveS('Y');
+		return entry;
+	}
+
+	/** The employee behind the signed-in user; null, with a warning, when the account has none. */
+	private Integer findEmployeeId(String userName) {
+		EmployeeCredentialsModel credentials = employeeCredentialsService.findEmployeeCredentialsByUserName(userName);
+		if (credentials == null || credentials.getEmployee() == null) {
+			log.warn("Location change by {} has no employee record to log", userName);
+			return null;
+		}
+		return credentials.getEmployee().getEmployeeId();
 	}
 
 	@Override
