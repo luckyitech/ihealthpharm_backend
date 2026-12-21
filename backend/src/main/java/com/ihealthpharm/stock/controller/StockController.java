@@ -2,6 +2,7 @@ package com.ihealthpharm.stock.controller;
 
 import static org.springframework.http.HttpStatus.OK;
 
+import java.security.Principal;
 import java.util.List;
 
 import javax.validation.Valid;
@@ -81,10 +82,10 @@ public class StockController {
 	}
 
 	@PutMapping("/update/stock")
-	public ResponseEntity<BaseDto<StockModel>> updateStock(@Valid @RequestBody StockModel stockModel) {
+	public ResponseEntity<BaseDto<StockModel>> updateStock(@Valid @RequestBody StockModel stockModel, Principal principal) {
 		log.info("Request Object for update is: ",stockModel.toString());
-		StockModel model = stockService.updateStock(stockModel);
-		return new BaseDto<>(model, stockHelper.getUpdateStockMessage(), OK).respond();
+		StockModel model = stockService.updateStock(stockModel, principal.getName());
+		return new BaseDto<>(model, stockHelper.getUpdateStockMessage(model.getOtherLinesMoved()), OK).respond();
 	}
 
 	/**

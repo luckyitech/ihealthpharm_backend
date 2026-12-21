@@ -55,6 +55,12 @@ two_factor_schema.sql
 stock_take_value_report.sql
 
 
+# ---- 6. the stock location log ---------------------------------------------------
+# One new table. Must run BEFORE the build that writes to it: without the table,
+# Edit Stock fails when a rack or shelf is changed.
+stock_location_log.sql
+
+
 # ---- deliberately NOT here -----------------------------------------------------
 #   schema.sql, stored_procedures.sql, triggers.sql, events.sql
 #       - build a database from nothing; destructive against a live one
