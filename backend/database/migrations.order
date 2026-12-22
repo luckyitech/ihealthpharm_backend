@@ -61,8 +61,22 @@ stock_take_value_report.sql
 stock_location_log.sql
 
 
+# ---- 7. DDA dispensing -----------------------------------------------------------
+# One new table. Must run BEFORE the build that writes to it: without the table,
+# a sale with a DDA item cannot be saved.
+dda_dispensing.sql
+
+
+# ---- 8. mark the DDA items --------------------------------------------------------
+# Data only. Run it at closing time, in the same 3-DEPLOY as the build with the DDA
+# panel: the older build only shows a pop-up for these items.
+dda_items_2026.sql
+
+
 # ---- deliberately NOT here -----------------------------------------------------
 #   schema.sql, stored_procedures.sql, triggers.sql, events.sql
 #       - build a database from nothing; destructive against a live one
+#   dda_items_2026_undo.sql
+#       - puts back what dda_items_2026.sql changed; run by hand, before a corrected list
 #   scripts/dev-create-test-employee.sql
 #       - creates a login with a published password, development only
