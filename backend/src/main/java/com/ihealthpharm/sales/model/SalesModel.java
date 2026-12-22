@@ -2,6 +2,7 @@ package com.ihealthpharm.sales.model;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import javax.persistence.Column;
 import javax.persistence.Entity;
 import javax.persistence.GeneratedValue;
@@ -9,6 +10,7 @@ import javax.persistence.GenerationType;
 import javax.persistence.Id;
 import javax.persistence.JoinColumn;
 import javax.persistence.OneToOne;
+import javax.persistence.Transient;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import com.ihealthpharm.masters.model.CustomerInsuranceModel;
@@ -214,5 +216,13 @@ public class SalesModel {
 	
 	@Column(name="SALES_CREDIT_REF_NO")
 	private String salesCreditRefNo;
-	
+
+	/** Items on the bill. Sent with the sale because its lines are saved afterwards. */
+	@Transient
+	private List<Integer> itemIds;
+
+	/** Required when the bill dispenses a DDA item. */
+	@Transient
+	private DdaDispensingModel ddaDispensing;
+
 }

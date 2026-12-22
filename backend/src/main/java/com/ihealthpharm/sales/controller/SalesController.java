@@ -24,7 +24,9 @@ import com.ihealthpharm.sales.dto.SalesByHour;
 import com.ihealthpharm.sales.dto.SalesByPersonsDTO;
 import com.ihealthpharm.sales.dto.SalesEmployeeDTO;
 import com.ihealthpharm.sales.helper.SalesHelper;
+import com.ihealthpharm.sales.model.DdaDispensingModel;
 import com.ihealthpharm.sales.model.SalesModel;
+import com.ihealthpharm.sales.service.DdaDispensingService;
 import com.ihealthpharm.sales.service.SalesService;
 
 import lombok.extern.slf4j.Slf4j;
@@ -39,6 +41,9 @@ public class SalesController {
 	
 	@Autowired
 	SalesHelper salesHelper;
+
+	@Autowired
+	private DdaDispensingService ddaDispensingService;
 	
 	@PostMapping("/save/sales")
 	public ResponseEntity<BaseDto<SalesModel>> insertSalesData(@Valid @RequestBody SalesModel salesModel) {
@@ -68,6 +73,12 @@ public class SalesController {
 		return new BaseDto<>(salesModelRes,salesHelper.getUpdateSalesMessage(),OK).respond();
 	}
 	
+	@GetMapping("/get/ddadispensing/bybillid")
+	public ResponseEntity<BaseDto<DdaDispensingModel>> getDdaDispensingByBillId(@RequestParam Integer billId) {
+		DdaDispensingModel result = ddaDispensingService.findByBillId(billId);
+		return new BaseDto<>(result, salesHelper.getRetrieveSalesMessage(), OK).respond();
+	}
+
 	@GetMapping("/get/allsales")
 	public ResponseEntity<BaseDto<List<SalesModel>>> getAllSalesData() {
 		List<SalesModel> salesModelRes = salesService.findAllSalesData();

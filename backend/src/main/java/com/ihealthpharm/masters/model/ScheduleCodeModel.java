@@ -19,6 +19,9 @@ public class ScheduleCodeModel extends AuditModel {
 	 * 
 	 */
 	private static final long serialVersionUID = -2960260720658529535L;
+
+	/** Narcotic and psychotropic (DDA) items: sold only against a prescription that is kept. */
+	public static final String DDA_CODE = "X";
 	
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)

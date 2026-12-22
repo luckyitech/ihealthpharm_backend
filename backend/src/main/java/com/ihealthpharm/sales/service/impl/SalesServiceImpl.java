@@ -21,6 +21,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.ihealthpharm.exception.IHealthPharmException;
 import com.ihealthpharm.finance.model.CreditNoteModel;
@@ -36,8 +37,10 @@ import com.ihealthpharm.sales.dto.SalesByPersonsDTO;
 import com.ihealthpharm.sales.dto.SalesDTO;
 import com.ihealthpharm.sales.dto.SalesEmployeeDTO;
 import com.ihealthpharm.sales.helper.SalesHelper;
+import com.ihealthpharm.sales.model.DdaDispensingModel;
 import com.ihealthpharm.sales.model.SalesItemsModel;
 import com.ihealthpharm.sales.model.SalesModel;
+import com.ihealthpharm.sales.service.DdaDispensingService;
 import com.ihealthpharm.sales.service.SalesService;
 
 @Service
@@ -51,6 +54,9 @@ public class SalesServiceImpl implements SalesService {
 
 	@Autowired
 	SalesItemsRepository salesItemsRepo;
+
+	@Autowired
+	private DdaDispensingService ddaDispensingService;
 
 	@Override
 	public void deleteSalesData(Integer salesId) {
@@ -69,6 +75,7 @@ public class SalesServiceImpl implements SalesService {
 	}
 
 	@Override
+	@Transactional
 	public SalesModel saveSalesData(SalesModel salesModel) {
 		if (!Objects.nonNull(salesModel.getProviderModel())) {
 			ProviderModel provider = new ProviderModel();
@@ -79,8 +86,12 @@ public class SalesServiceImpl implements SalesService {
 			salesRepository.deleteSalesRecordForDummyBill(salesModel.getBillId());
 			return null;
 		}else {
-			salesModel = salesRepository.save(salesModel);
-			return salesModel;
+			DdaDispensingModel ddaRecord = ddaDispensingService.checkSale(salesModel);
+			SalesModel savedSale = salesRepository.save(salesModel);
+			if (ddaRecord != null) {
+				ddaDispensingService.save(ddaRecord, savedSale.getBillId());
+			}
+			return savedSale;
 		}
 	}
 

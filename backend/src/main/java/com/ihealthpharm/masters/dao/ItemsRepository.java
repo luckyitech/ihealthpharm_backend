@@ -191,4 +191,8 @@ public interface ItemsRepository extends JpaRepository<ItemsModel, Serializable>
 			+ " set s.shelf=:shelfNumber, s.rack=:rackNumber "
 			+ "where s.item.itemId=:itemId")
 	void updateRackAndShelfinStockTable(@Param("rackNumber")String rackNumber, @Param("shelfNumber")String shelfNumber,@Param("itemId")Integer itemId);
+
+	@Query("select count(i) from items i where i.itemId in :itemIds and i.ScheduleCode.scheduleCategoryCode = :scheduleCode")
+	long countByScheduleCode(@Param("itemIds") List<Integer> itemIds, @Param("scheduleCode") String scheduleCode);
+
 }
